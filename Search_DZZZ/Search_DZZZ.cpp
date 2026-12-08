@@ -1,119 +1,137 @@
-﻿#include <algorithm>
+﻿
+#include <vector>
 #include <chrono>
-#include <fstream>
+#include <string>
 #include <iostream>
 #include <sstream>
-#include <stack>
-#include <string>
-#include <vector>
+#include <fstream>
+#include <iomanip>
 
-#include "Participants.h"
 #include "DataSetRegister.h"
+#include "Participants.h"
 
-std::vector<int> FindPrimesReference(int left, int right)
+using namespace std;
+
+static string teammate = "";
+static string dataset = "";
+static vector<string> logs;
+
+static int testsTotal = 0;
+static int testsPassed = 0;
+
+void Run(string method_name, Participant p, const DataSet& data)
 {
-    std::vector<int> primes;
+    auto start = chrono::steady_clock::now();
 
-    for (long long number = std::max(left, 2); number <= right; ++number)
-    {
-        bool isPrime = true;
+    vector<int> res = p(data.left, data.right);
 
-        for (long long d = 2; d <= number / d; ++d)
-        {
-            if (number % d == 0)
-            {
-                isPrime = false;
-                break;
-            }
-        }
+    auto stop = chrono::steady_clock::now();
 
-        if (isPrime)
-            primes.push_back(static_cast<int>(number));
-    }
+    auto time = chrono::duration_cast<chrono::nanoseconds>(stop - start).count();
 
-    return primes;
-}
+    bool passed = (res == data.expected);
 
-void Run(const std::string& method, Participant algorithm,
-    const DataSet& data, const std::vector<int>& expected,
-    std::vector<std::string>& logs)
-{
-    std::chrono::steady_clock::time_point start =
-        std::chrono::steady_clock::now();
+    testsTotal++;
 
-    std::vector<int> result = algorithm(data.left, data.right);
+    if (passed)
+        testsPassed++;
 
-    std::chrono::steady_clock::time_point finish =
-        std::chrono::steady_clock::now();
+    ostringstream oss;
 
-    long long time =
-        std::chrono::duration_cast<std::chrono::microseconds>(
-            finish - start).count();
-
-    bool correct = (result == expected);
-
-    std::ostringstream output;
-
-    output << data.description << '\t'
+    oss << '"' << dataset << '"' << '\t'
         << data.left << '\t'
         << data.right << '\t'
-        << method << '\t'
-        << result.size() << '\t'
+        << teammate << '\t'
+        << method_name << '\t'
+        << res.size() << '\t'
         << time << '\t'
-        << (correct ? "OK" : "FAIL");
+        << (passed ? "PASS" : "FAIL");
 
-    logs.push_back(output.str());
+    logs.push_back(oss.str());
 
-    std::cout << output.str() << '\n';
+    cout << std::left
+        << setw(25) << dataset
+        << setw(13) << data.left
+        << setw(13) << data.right
+        << setw(14) << teammate
+        << setw(30) << method_name
+        << setw(8) << res.size()
+        << setw(14) << time
+        << (res == data.expected ? "PASS" : "FAIL")
+        << '\n';
 }
 
-#define RUN(x) Run(#x, x, data, expected, logs)
+#define RUN(x) Run(#x, x, data)
 
 int main()
 {
-    std::stack<DataSet> tests = GenerateDataSets();
+    string header = "dataset\tleft\tright\tteammate\tmethod\tcount\ttime_ns\tstatus";
 
-    std::vector<std::string> logs;
+    logs.push_back(header);
 
-    int left, right;
+    cout << std::left
+        << setw(25) << "Dataset"
+        << setw(13) << "Left"
+        << setw(13) << "Right"
+        << setw(14) << "Teammate"
+        << setw(30) << "Method"
+        << setw(8) << "Count"
+        << setw(14) << "Time(ns)"
+        << "Status"
+        << '\n';
 
-    std::cout << "Enter left and right boundaries: ";
+    cout << string(107, '-') << '\n';
 
-    if (!(std::cin >> left >> right))
+    auto dataSets = GenerateDataSets();
+
+    int count = 0;
+
+    while (!dataSets.empty())
     {
-        std::cerr << "Invalid input\n";
+        auto& data = dataSets.top();
+
+        dataset = data.description;
+
+        teammate = "Shafikov";
+        RUN(findPrimesTrialDivision);
+
+        teammate = "Kryukova";
+        RUN(findPrimesEratosthenes);
+
+        teammate = "Davaasuren";
+        // RUN(findPrimesSegmented);
+
+        teammate = "Drach";
+        RUN(findPrimesSundaram);
+
+        teammate = "Milovanov";
+        // RUN(findPrimesAtkinBernstein);
+
+        teammate = "Korolev";
+        RUN(findPrimesMillerRabin);
+
+        ++count;
+
+        dataSets.pop();
+    }
+
+    ofstream fout("result.txt");
+
+    if (!fout)
+    {
+        cerr << "Cannot create result.txt\n";
         return 1;
     }
 
-    tests.push({ "User range", left, right });
+    for (const string& line : logs)
+        fout << line << '\n';
 
-    std::cout
-        << "dataset\tleft\tright\tmethod\tcount\ttime_us\tstatus\n";
+    cout << string(107, '-') << '\n';
 
-    while (!tests.empty())
-    {
-        DataSet data = tests.top();
-        tests.pop();
-
-        std::vector<int> expected =
-            FindPrimesReference(data.left, data.right);
-
-        RUN(FindPrimesReference);
-
-        // RUN(findPrimesTrialDivision);
-        // RUN(findPrimesEratosthenes);
-        // RUN(findPrimesSegmented);
-        // RUN(findPrimesSundaram);
-        // RUN(findPrimesAtkinBernstein);
-        // RUN(findPrimesMillerRabin);
-    }
-
-    std::ofstream file("result.txt");
-
-    file << "dataset\tleft\tright\tmethod\tcount\ttime_us\tstatus\n";
-
-    for (size_t i = 0; i < logs.size(); ++i)
-        file << logs[i] << '\n';
+    cout << "Prepared datasets: " << count << '\n';
+    cout << "Total tests: " << testsTotal << '\n';
+    cout << "Passed: " << testsPassed << '\n';
+    cout << "Failed: " << testsTotal - testsPassed << '\n';
 
     return 0;
 }
