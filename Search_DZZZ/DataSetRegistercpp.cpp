@@ -1,5 +1,48 @@
-
+#include <fstream>
+#include <iostream>
 #include "DataSetRegister.h"
+
+void LoadDataSetsFromFile(std::stack<DataSet>& tests)
+{
+    std::ifstream fin("dataset.txt");
+
+    if (!fin)
+    {
+        std::cerr << "Cannot open dataset.txt\n";
+        return;
+    }
+
+    DataSet data;
+    int count;
+
+    while (fin >> data.description>> data.left>> data.right>> count)
+    {
+        data.expected.clear();
+
+        if (count < 0)
+        {
+            std::cerr << "Invalid count\n";
+            return;
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            int number;
+
+            if (!(fin >> number))
+            {
+                std::cerr << "Invalid dataset\n";
+                return;
+            }
+
+            data.expected.push_back(number);
+        }
+
+        tests.push(data);
+    }
+
+    fin.close();
+}
 
 std::stack<DataSet> GenerateDataSets()
 {
@@ -28,6 +71,8 @@ std::stack<DataSet> GenerateDataSets()
     AddTestsByDrach(tests);
     //AddTestsByMilovanov(tests);
     AddTestsByKorolev(tests);
+
+    LoadDataSetsFromFile(tests);
 
     return tests;
 }
