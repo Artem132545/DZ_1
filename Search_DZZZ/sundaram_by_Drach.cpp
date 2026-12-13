@@ -1,12 +1,12 @@
 ﻿#include "Participants.h"
-
+// строим числа 2k+1; k=i+j+2ij
 std::vector<int> findPrimesSundaram(int left, int right)
 {
     std::vector<int> result;
-
+// проверяем все пустые случаи 
     if (left > right) return result;
     if (right < 2)    return result;
-
+// задаем границы для простых чисел
     int lo = (std::max)(left, 2);
     int hi = right;
 
